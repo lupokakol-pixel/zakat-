@@ -1,0 +1,443 @@
+import { useState, useCallback } from "react";
+
+const formatRupiah = (value) => {
+  const num = value.replace(/\D/g, "");
+  if (!num) return "";
+  return new Intl.NumberFormat("id-ID").format(parseInt(num));
+};
+
+const parseRupiah = (value) => value.replace(/\./g, "").replace(/\D/g, "");
+
+function InputField({ label, value, onChange, placeholder, type = "text" }) {
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#5a4a3a", marginBottom: 5, fontFamily: "'Amiri', serif", letterSpacing: 0.3 }}>
+        {label}
+      </label>
+      <input
+        type={type}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        style={{
+          width: "100%",
+          padding: "10px 14px",
+          border: "1.5px solid #c8b89a",
+          borderRadius: 8,
+          fontSize: 14,
+          fontFamily: "'Amiri', serif",
+          background: "#fffdf7",
+          color: "#3a2e22",
+          outline: "none",
+          boxSizing: "border-box",
+          transition: "border-color 0.2s",
+        }}
+        onFocus={e => e.target.style.borderColor = "#8a6a2a"}
+        onBlur={e => e.target.style.borderColor = "#c8b89a"}
+      />
+    </div>
+  );
+}
+
+function RupiahField({ label, value, onChange, placeholder }) {
+  const handleChange = (e) => {
+    const raw = parseRupiah(e.target.value);
+    onChange(raw);
+  };
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#5a4a3a", marginBottom: 5, fontFamily: "'Amiri', serif", letterSpacing: 0.3 }}>
+        {label}
+      </label>
+      <div style={{ position: "relative" }}>
+        <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "#8a6a2a", fontSize: 13, fontWeight: 700, fontFamily: "'Amiri', serif" }}>Rp</span>
+        <input
+          type="text"
+          value={value ? formatRupiah(value) : ""}
+          onChange={handleChange}
+          placeholder={placeholder || "0"}
+          style={{
+            width: "100%",
+            padding: "10px 14px 10px 38px",
+            border: "1.5px solid #c8b89a",
+            borderRadius: 8,
+            fontSize: 14,
+            fontFamily: "'Amiri', serif",
+            background: "#fffdf7",
+            color: "#3a2e22",
+            outline: "none",
+            boxSizing: "border-box",
+          }}
+          onFocus={e => e.target.style.borderColor = "#8a6a2a"}
+          onBlur={e => e.target.style.borderColor = "#c8b89a"}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default function FormulirRamadhan() {
+  const [nama, setNama] = useState("");
+  const [alamat, setAlamat] = useState("");
+  const [telp, setTelp] = useState("");
+  const [zakatFitrahJiwa, setZakatFitrahJiwa] = useState("");
+  const [zakatFitrahRp, setZakatFitrahRp] = useState("");
+  const [zakatFitrahBeras, setZakatFitrahBeras] = useState("");
+  const [zakatMaalRp, setZakatMaalRp] = useState("");
+  const [infaqRp, setInfaqRp] = useState("");
+  const [tempat, setTempat] = useState("");
+  const [tanggal, setTanggal] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [step, setStep] = useState(1);
+
+  const totalJiwa = zakatFitrahJiwa ? parseInt(zakatFitrahJiwa) * 40000 : 0;
+  const autoRpFitrah = zakatFitrahJiwa && !zakatFitrahRp ? totalJiwa : (zakatFitrahRp ? parseInt(parseRupiah(zakatFitrahRp)) : 0);
+  const autoBeras = zakatFitrahJiwa && !zakatFitrahBeras ? parseInt(zakatFitrahJiwa) * 2.5 : (zakatFitrahBeras ? parseFloat(zakatFitrahBeras) : 0);
+
+  const hitungJumlah = () => {
+    const zf = zakatFitrahRp ? parseInt(parseRupiah(zakatFitrahRp)) : (zakatFitrahJiwa ? parseInt(zakatFitrahJiwa) * 40000 : 0);
+    const zm = zakatMaalRp ? parseInt(parseRupiah(zakatMaalRp)) : 0;
+    const inf = infaqRp ? parseInt(parseRupiah(infaqRp)) : 0;
+    return zf + zm + inf;
+  };
+
+  const jumlahTotal = hitungJumlah();
+
+  const generatePDF = useCallback(async () => {
+    setGenerating(true);
+    try {
+      // Load pdf-lib from CDN
+      const { PDFDocument, rgb, StandardFonts } = await import("https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js");
+
+      // Fetch the original PDF
+      const pdfUrl = "https://corsproxy.io/?url=https://upload.wikimedia.org/wikipedia/commons/4/4e/PDF_file_icon.svg";
+      
+      // Since we can't load the original PDF directly, we'll create a new PDF that looks like the form
+      const pdfDoc = await PDFDocument.create();
+      const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+      
+      // A4 page
+      const page = pdfDoc.addPage([595, 842]);
+      const { width, height } = page.getSize();
+      
+      const green = rgb(0.1, 0.45, 0.2);
+      const gold = rgb(0.6, 0.45, 0.05);
+      const dark = rgb(0.1, 0.1, 0.1);
+      const gray = rgb(0.4, 0.4, 0.4);
+      const lightGold = rgb(0.98, 0.96, 0.88);
+      const borderGold = rgb(0.75, 0.6, 0.2);
+      
+      // Background
+      page.drawRectangle({ x: 0, y: 0, width, height, color: rgb(1, 1, 1) });
+      
+      // Header band
+      page.drawRectangle({ x: 0, y: height - 75, width, height: 75, color: green });
+      page.drawRectangle({ x: 0, y: height - 80, width, height: 5, color: gold });
+      
+      // Logo circle
+      page.drawEllipse({ x: 52, y: height - 38, xScale: 32, yScale: 32, color: rgb(1,1,1), borderColor: gold, borderWidth: 2 });
+      page.drawText("☽", { x: 40, y: height - 48, size: 20, font, color: gold });
+      
+      // Header text
+      page.drawText("YAYASAN MARDHATILLAH HIDAYATULLAH RIDING", { x: 95, y: height - 28, size: 12, font: fontBold, color: rgb(1,1,1) });
+      page.drawText("Akte Notaris Feni Kusma Pertiwi, S.H, M.Kn  •  Nomor 01 Tanggal Januari 2022", { x: 95, y: height - 43, size: 7.5, font, color: rgb(0.9, 0.9, 0.9) });
+      page.drawText("Jl. Raya Belinyu RT. 02 Desa Riding Panjang, Kec. Belinyu Kab. Bangka  •  HP. 0812 8002 1693", { x: 95, y: height - 55, size: 7.5, font, color: rgb(0.9, 0.9, 0.9) });
+      
+      // Title section
+      const titleY = height - 100;
+      page.drawText("Hal   : Permohonan Penyaluran Infaq, Zakat Fitrah, dan Zakat Maal", { x: 40, y: titleY, size: 10, font: fontBold, color: dark });
+      
+      // Recipient
+      page.drawText("Kepada Yth,", { x: 40, y: titleY - 22, size: 9, font, color: dark });
+      page.drawText("Bapak/Ibu Kaum Muslimin-Muslimat", { x: 40, y: titleY - 34, size: 9, font, color: dark });
+      page.drawText("di- Mardhatillah", { x: 40, y: titleY - 46, size: 9, font, color: dark });
+      
+      // Bismillah
+      page.drawText("Assalamu' alaikum wa Rahmatullah wa Barakatuhu.", { x: 40, y: titleY - 70, size: 9, font: fontBold, color: dark });
+      
+      // Body text (wrapped)
+      const bodyText = [
+        "        Alhamdulillah, atas karunia dan rahmat Allah SWT kita masih dipertemukan kembali dengan bulan",
+        "suci Ramadhan yang mulia dan penuh berkah. Teriring do'a, semoga Ramadhan tahun ini dapat meningkatkan",
+        "serta menambah kualitas keimanan dan ketakwaan kita kepada Allah SWT. Aamiin Yaa Robbal' Aalamiin.",
+        "",
+        "        Dengan hormat, kami dari Yayasan Mardhatillah Hidayatullah Riding, merupakan lembaga yang bergerak",
+        "di bidang pendidikan, sosial dan dakwah yang berlokasi di JL Raya Belinyu Rt 02 Desa Riding Panjang",
+        "Kec Belinyu Kab Bangka.",
+        "",
+        "        Dan, pada bulan suci Ramadhan yang penuh berkah ini, kami memohon agar Bapak/Ibu berkenan",
+        "menyalurkan infaq, zakat fitrah, dan Maal untuk Yayasan Mardhatillah Hidayatullah Riding demi",
+        "terlaksananya program pendidikan, sosial, dan dakwah.",
+        "",
+        "        Akhirnya atas bantuan dan kerja sama Bapak kami Pengurus haturkan ucapan terima kasih. Semoga",
+        "Allah SWT senantiasa menerima amal dan ibadah puasa kita semua. Aamiin Yaa Robbal' Aalamiin.",
+      ];
+      
+      let bodyY = titleY - 88;
+      for (const line of bodyText) {
+        if (line === "") { bodyY -= 6; continue; }
+        page.drawText(line, { x: 40, y: bodyY, size: 8, font, color: dark });
+        bodyY -= 11;
+      }
+      
+      // Sign-off
+      bodyY -= 5;
+      page.drawText("Wassalamu' alaikum wa Rahmatullah wa Barakatuhu.", { x: 40, y: bodyY, size: 9, font: fontBold, color: dark });
+      bodyY -= 20;
+      
+      const signDate = `Bangka,  ${tanggal || ".............................."}  Ramadhan 1447 H.`;
+      page.drawText(signDate, { x: 200, y: bodyY, size: 8, font, color: dark });
+      page.drawText("Yayasan Mardhatillah Hidayatullah Riding", { x: 200, y: bodyY - 12, size: 8, font, color: dark });
+      page.drawText("Bangka Induk", { x: 230, y: bodyY - 24, size: 8, font, color: dark });
+      page.drawText("Zulfikri, S.Ag", { x: 222, y: bodyY - 60, size: 8, font: fontBold, color: dark });
+      // Underline for signature
+      page.drawLine({ start: { x: 210, y: bodyY - 62 }, end: { x: 305, y: bodyY - 62 }, thickness: 0.5, color: dark });
+      page.drawText("Ketua", { x: 231, y: bodyY - 73, size: 8, font, color: dark });
+      
+      // Divider
+      const divY = bodyY - 88;
+      page.drawLine({ start: { x: 30, y: divY }, end: { x: 565, y: divY }, thickness: 0.5, color: borderGold, dashArray: [4, 3] });
+      
+      // Form section
+      const formY = divY - 14;
+      page.drawText("Kami yang bertanda tangan di bawah ini:", { x: 40, y: formY, size: 9, font: fontBold, color: dark });
+      
+      const fieldColor = lightGold;
+      
+      // Nama
+      const namaY = formY - 22;
+      page.drawText("Nama", { x: 40, y: namaY, size: 9, font, color: dark });
+      page.drawText(":", { x: 105, y: namaY, size: 9, font, color: dark });
+      page.drawRectangle({ x: 115, y: namaY - 4, width: 440, height: 16, color: fieldColor, borderColor: borderGold, borderWidth: 0.8 });
+      if (nama) page.drawText(nama, { x: 120, y: namaY, size: 9, font: fontBold, color: dark });
+      
+      const alamatY = namaY - 22;
+      page.drawText("Alamat", { x: 40, y: alamatY, size: 9, font, color: dark });
+      page.drawText(":", { x: 105, y: alamatY, size: 9, font, color: dark });
+      page.drawRectangle({ x: 115, y: alamatY - 4, width: 440, height: 16, color: fieldColor, borderColor: borderGold, borderWidth: 0.8 });
+      if (alamat) page.drawText(alamat, { x: 120, y: alamatY, size: 9, font: fontBold, color: dark });
+      
+      const telpY = alamatY - 22;
+      page.drawText("Telp/HP", { x: 40, y: telpY, size: 9, font, color: dark });
+      page.drawText(":", { x: 105, y: telpY, size: 9, font, color: dark });
+      page.drawRectangle({ x: 115, y: telpY - 4, width: 440, height: 16, color: fieldColor, borderColor: borderGold, borderWidth: 0.8 });
+      if (telp) page.drawText(telp, { x: 120, y: telpY, size: 9, font: fontBold, color: dark });
+      
+      const descY = telpY - 20;
+      page.drawText("Dengan penuh keikhlasan dan mengharap ridha Allah SWT dengan ini menyalurkan Zakat, Infaq, Shodaqah,", { x: 40, y: descY, size: 8, font, color: dark });
+      page.drawText("Wakaf melalui Yayasan Mardhatillah Hidayatullah Riding berupa:", { x: 40, y: descY - 11, size: 8, font, color: dark });
+      
+      // Zakat entries
+      const startZ = descY - 33;
+      
+      // Zakat Fitrah row
+      page.drawText("✓", { x: 50, y: startZ, size: 11, font: fontBold, color: green });
+      page.drawText("Zakat Fitrah", { x: 65, y: startZ, size: 9, font, color: dark });
+      
+      // Jiwa box
+      page.drawRectangle({ x: 153, y: startZ - 4, width: 50, height: 16, color: fieldColor, borderColor: borderGold, borderWidth: 0.8 });
+      page.drawText("jiwa", { x: 207, y: startZ, size: 9, font, color: gray });
+      if (zakatFitrahJiwa) page.drawText(zakatFitrahJiwa, { x: 158, y: startZ, size: 9, font: fontBold, color: dark });
+      
+      page.drawText("Rp", { x: 235, y: startZ, size: 9, font, color: dark });
+      // Rp box
+      page.drawRectangle({ x: 253, y: startZ - 4, width: 100, height: 16, color: fieldColor, borderColor: borderGold, borderWidth: 0.8 });
+      const rpFitrahVal = zakatFitrahRp || (zakatFitrahJiwa ? String(parseInt(zakatFitrahJiwa) * 40000) : "");
+      if (rpFitrahVal) page.drawText(formatRupiah(rpFitrahVal), { x: 258, y: startZ, size: 8, font: fontBold, color: dark });
+      
+      page.drawText("beras", { x: 360, y: startZ, size: 9, font, color: dark });
+      page.drawRectangle({ x: 395, y: startZ - 4, width: 60, height: 16, color: fieldColor, borderColor: borderGold, borderWidth: 0.8 });
+      const berasVal = zakatFitrahBeras || (zakatFitrahJiwa ? String(parseFloat(zakatFitrahJiwa) * 2.5) : "");
+      if (berasVal) page.drawText(berasVal + " kg", { x: 400, y: startZ, size: 8, font: fontBold, color: dark });
+      
+      // Zakat Maal row
+      const zmY = startZ - 22;
+      page.drawText("✓", { x: 50, y: zmY, size: 11, font: fontBold, color: green });
+      page.drawText("Zakat Maal (Harta)", { x: 65, y: zmY, size: 9, font, color: dark });
+      page.drawText("Rp", { x: 180, y: zmY, size: 9, font, color: dark });
+      page.drawRectangle({ x: 197, y: zmY - 4, width: 355, height: 16, color: fieldColor, borderColor: borderGold, borderWidth: 0.8 });
+      if (zakatMaalRp) page.drawText(formatRupiah(zakatMaalRp), { x: 202, y: zmY, size: 9, font: fontBold, color: dark });
+      
+      // Infaq row
+      const infaqY = zmY - 22;
+      page.drawText("✓", { x: 50, y: infaqY, size: 11, font: fontBold, color: green });
+      page.drawText("Infaq / Shodaqah", { x: 65, y: infaqY, size: 9, font, color: dark });
+      page.drawText("Rp", { x: 172, y: infaqY, size: 9, font, color: dark });
+      page.drawRectangle({ x: 188, y: infaqY - 4, width: 345, height: 16, color: fieldColor, borderColor: borderGold, borderWidth: 0.8 });
+      if (infaqRp) page.drawText(formatRupiah(infaqRp), { x: 193, y: infaqY, size: 9, font: fontBold, color: dark });
+      page.drawText("*) coret yang tidak perlu", { x: 538, y: infaqY, size: 6.5, font, color: gray });
+      
+      // Total
+      const totalY = infaqY - 28;
+      page.drawRectangle({ x: 40, y: totalY - 5, width: 515, height: 22, color: rgb(0.95, 0.9, 0.75), borderColor: gold, borderWidth: 1 });
+      page.drawText("Jumlah Rp", { x: 50, y: totalY, size: 9, font: fontBold, color: dark });
+      if (jumlahTotal > 0) {
+        page.drawText(formatRupiah(String(jumlahTotal)), { x: 160, y: totalY, size: 10, font: fontBold, color: rgb(0.6, 0.1, 0.1) });
+      }
+      
+      // Signature area
+      const sigY = totalY - 40;
+      page.drawText(`${tempat || "........................"}, ${tanggal || "........."} 2026`, { x: 350, y: sigY, size: 8, font, color: dark });
+      page.drawLine({ start: { x: 350, y: sigY - 45 }, end: { x: 555, y: sigY - 45 }, thickness: 0.5, color: dark });
+      page.drawText("(Tanda Tangan & Nama Jelas)", { x: 370, y: sigY - 57, size: 7, font, color: gray });
+      
+      // Footer
+      page.drawRectangle({ x: 0, y: 0, width, height: 22, color: green });
+      page.drawText("CONTACT PERSON: 0821 8002 1693 (Ust. ZulFikri, S.Ag)", { x: 175, y: 7, size: 8, font, color: rgb(1,1,1) });
+      
+      const pdfBytes = await pdfDoc.save();
+      const blob = new Blob([pdfBytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Formulir_Ramadhan_${nama || "Donatur"}_2026.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error(err);
+      alert("Gagal membuat PDF: " + err.message);
+    }
+    setGenerating(false);
+  }, [nama, alamat, telp, zakatFitrahJiwa, zakatFitrahRp, zakatFitrahBeras, zakatMaalRp, infaqRp, tempat, tanggal, jumlahTotal]);
+
+  const Section = ({ title, icon, children }) => (
+    <div style={{ background: "#fffdf7", border: "1.5px solid #d4be90", borderRadius: 12, padding: "20px 24px", marginBottom: 20 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+        <span style={{ fontSize: 20 }}>{icon}</span>
+        <h3 style={{ margin: 0, fontSize: 16, fontFamily: "'Amiri', serif", color: "#4a3520", letterSpacing: 0.5 }}>{title}</h3>
+      </div>
+      {children}
+    </div>
+  );
+
+  return (
+    <div style={{ minHeight: "100vh", background: "linear-gradient(135deg, #2d5a27 0%, #1a3a15 50%, #0f2610 100%)", fontFamily: "'Amiri', serif", padding: "24px 16px" }}>
+      <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Amiri+Quran&display=swap" rel="stylesheet" />
+      
+      {/* Header */}
+      <div style={{ maxWidth: 680, margin: "0 auto 24px", textAlign: "center" }}>
+        <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 70, height: 70, borderRadius: "50%", background: "linear-gradient(135deg, #d4a030, #8a6a1a)", marginBottom: 12, boxShadow: "0 4px 20px rgba(212,160,48,0.4)" }}>
+          <span style={{ fontSize: 32 }}>☽</span>
+        </div>
+        <h1 style={{ margin: "0 0 6px", fontSize: 26, color: "#f5e6b0", fontWeight: 700, letterSpacing: 1 }}>
+          Formulir Penyaluran
+        </h1>
+        <p style={{ margin: 0, color: "#a8c87a", fontSize: 14, letterSpacing: 2 }}>
+          ZAKAT · INFAQ · SHODAQAH · WAKAF
+        </p>
+        <p style={{ margin: "8px 0 0", color: "#8db060", fontSize: 12 }}>
+          Yayasan Mardhatillah Hidayatullah Riding • Ramadhan 1447 H / 2026 M
+        </p>
+      </div>
+
+      {/* Form Card */}
+      <div style={{ maxWidth: 680, margin: "0 auto", background: "#fefcf5", borderRadius: 16, boxShadow: "0 20px 60px rgba(0,0,0,0.35)", overflow: "hidden" }}>
+        
+        {/* Card Header */}
+        <div style={{ background: "linear-gradient(90deg, #2d5a27, #4a8a3a)", padding: "18px 28px", display: "flex", alignItems: "center", gap: 14 }}>
+          <div>
+            <div style={{ color: "#f5e6b0", fontSize: 16, fontWeight: 700, letterSpacing: 0.5 }}>YAYASAN MARDHATILLAH HIDAYATULLAH RIDING</div>
+            <div style={{ color: "#a8c87a", fontSize: 11, marginTop: 3 }}>Jl. Raya Belinyu RT. 02 Desa Riding Panjang, Kec. Belinyu Kab. Bangka</div>
+          </div>
+        </div>
+
+        <div style={{ padding: "28px 32px" }}>
+          
+          {/* Data Pribadi */}
+          <Section title="Data Pribadi Donatur" icon="👤">
+            <InputField label="Nama Lengkap" value={nama} onChange={e => setNama(e.target.value)} placeholder="Masukkan nama lengkap Anda" />
+            <InputField label="Alamat" value={alamat} onChange={e => setAlamat(e.target.value)} placeholder="Masukkan alamat lengkap" />
+            <InputField label="Nomor Telepon / HP" value={telp} onChange={e => setTelp(e.target.value)} placeholder="Contoh: 0812-3456-7890" />
+          </Section>
+
+          {/* Zakat Fitrah */}
+          <Section title="Zakat Fitrah" icon="🌙">
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+              <InputField label="Jumlah Jiwa" value={zakatFitrahJiwa} onChange={e => setZakatFitrahJiwa(e.target.value.replace(/\D/g,""))} placeholder="0" />
+              <RupiahField label="Nominal (Rp)" value={zakatFitrahRp || (zakatFitrahJiwa ? String(parseInt(zakatFitrahJiwa)*40000) : "")} onChange={setZakatFitrahRp} />
+              <InputField label="Beras (kg)" value={zakatFitrahBeras || (zakatFitrahJiwa ? String(parseFloat(zakatFitrahJiwa)*2.5) : "")} onChange={e => setZakatFitrahBeras(e.target.value)} placeholder="0" />
+            </div>
+            {zakatFitrahJiwa && (
+              <div style={{ background: "#f0f7e8", border: "1px solid #8db060", borderRadius: 8, padding: "8px 14px", fontSize: 12, color: "#4a6a2a" }}>
+                💡 Estimasi: {zakatFitrahJiwa} jiwa × Rp 40.000 = <strong>Rp {formatRupiah(String(parseInt(zakatFitrahJiwa)*40000))}</strong> atau {parseFloat(zakatFitrahJiwa)*2.5} kg beras
+              </div>
+            )}
+          </Section>
+
+          {/* Zakat Maal */}
+          <Section title="Zakat Maal (Harta)" icon="💰">
+            <RupiahField label="Nominal Zakat Maal" value={zakatMaalRp} onChange={setZakatMaalRp} placeholder="Masukkan nominal" />
+          </Section>
+
+          {/* Infaq/Shodaqah */}
+          <Section title="Infaq / Shodaqah" icon="🤲">
+            <RupiahField label="Nominal Infaq / Shodaqah" value={infaqRp} onChange={setInfaqRp} placeholder="Masukkan nominal" />
+          </Section>
+
+          {/* Total */}
+          {jumlahTotal > 0 && (
+            <div style={{ background: "linear-gradient(135deg, #2d5a27, #4a8a3a)", borderRadius: 12, padding: "16px 24px", marginBottom: 20, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ color: "#a8c87a", fontSize: 14, fontWeight: 600 }}>TOTAL KESELURUHAN</span>
+              <span style={{ color: "#f5e6b0", fontSize: 22, fontWeight: 700 }}>Rp {formatRupiah(String(jumlahTotal))}</span>
+            </div>
+          )}
+
+          {/* Tempat & Tanggal */}
+          <Section title="Tempat & Tanggal" icon="📅">
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <InputField label="Tempat" value={tempat} onChange={e => setTempat(e.target.value)} placeholder="Contoh: Bangka" />
+              <InputField label="Tanggal" value={tanggal} onChange={e => setTanggal(e.target.value)} placeholder="Contoh: 15 Maret" />
+            </div>
+          </Section>
+
+          {/* Action Buttons */}
+          <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
+            <button
+              onClick={() => { setNama(""); setAlamat(""); setTelp(""); setZakatFitrahJiwa(""); setZakatFitrahRp(""); setZakatFitrahBeras(""); setZakatMaalRp(""); setInfaqRp(""); setTempat(""); setTanggal(""); }}
+              style={{ padding: "12px 24px", background: "transparent", border: "1.5px solid #c8b89a", borderRadius: 10, fontSize: 14, color: "#7a6a4a", cursor: "pointer", fontFamily: "'Amiri', serif" }}
+            >
+              Reset
+            </button>
+            <button
+              onClick={generatePDF}
+              disabled={generating || !nama}
+              style={{
+                padding: "12px 32px",
+                background: nama ? "linear-gradient(135deg, #2d5a27, #4a8a3a)" : "#ccc",
+                border: "none",
+                borderRadius: 10,
+                fontSize: 15,
+                fontWeight: 700,
+                color: "white",
+                cursor: nama ? "pointer" : "not-allowed",
+                fontFamily: "'Amiri', serif",
+                boxShadow: nama ? "0 4px 15px rgba(45,90,39,0.35)" : "none",
+                transition: "all 0.2s",
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
+              {generating ? "⏳ Membuat PDF..." : "📄 Unduh Formulir PDF"}
+            </button>
+          </div>
+
+          {/* Note */}
+          {!nama && (
+            <p style={{ textAlign: "center", color: "#a08a6a", fontSize: 12, marginTop: 12 }}>
+              * Isi nama terlebih dahulu untuk mengunduh PDF
+            </p>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div style={{ background: "#2d5a27", padding: "12px 28px", textAlign: "center" }}>
+          <p style={{ margin: 0, color: "#a8c87a", fontSize: 11 }}>
+            CONTACT PERSON: 0821 8002 1693 (Ust. ZulFikri, S.Ag)
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
